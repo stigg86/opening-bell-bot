@@ -1,0 +1,12 @@
+# Keys: never commit these
+.env
+.env.*
+*.key
+*secret*
+
+# Downloaded market data (can be gigabytes)
+*.sqlite
+*.sqlite-*
+
+__pycache__/
+*.pyc
