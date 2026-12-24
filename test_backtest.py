@@ -4,11 +4,11 @@ import backtest as bt
 
 
 def cfg(*x):
-    return bt.parse(["--cash", "100000", "--commission", "0", *x])
+    return bt.parse(["--cash", "100000", "--commission", "0", "--delay", "0", *x])
 
 
-def pick(side=1, level=100.0, atr=10.0):
-    return dict(sym="X", side=side, level=level, atr=atr, rel=3.0)      # stop is 1.00 away
+def pick(side=1, level=100.0, atr=10.0, vol=1e9):
+    return dict(sym="X", side=side, level=level, atr=atr, rel=3.0, vol=vol)      # stop is 1.00 away
 
 
 def sim(p, bars, a=None, slip=0, length=9):
@@ -57,6 +57,23 @@ class Rules(unittest.TestCase):
     def test_leverage_cap(self):
         t, = sim(pick(atr=1), [(99.9, 100.5, 99.95, 100.4)], cfg("--top", "1", "--leverage", "1"))
         self.assertEqual(t["shares"], 1000)
+
+
+    def test_delay_misses_first_minute(self):
+        a = cfg("--top", "1", "--delay", "1")
+        up = (99.9, 101, 99.8, 100.9)
+        self.assertEqual(sim(pick(), [up, (99.5, 99.9, 99.4, 99.6)], a), [])
+        t, = sim(pick(), [up, (101, 102, 100.9, 102)], a)       # late: pays the higher price
+        self.assertEqual((t["entry"], t["entry_min"]), (101, 6))
+
+    def test_volume_cap(self):
+        t, = sim(pick(vol=5000), [(99.9, 100.5, 99.8, 100.4)])
+        self.assertEqual(t["shares"], 50)
+
+    def test_stale_close_is_flagged(self):
+        bars = [(99.9, 100.5, 99.8, 100.4)]
+        self.assertTrue(sim(pick(), bars, length=60)[0]["stale"])
+        self.assertFalse(sim(pick(), bars, length=9)[0]["stale"])
 
 
 class FakeAlpaca(bt.Alpaca):

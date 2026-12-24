@@ -207,7 +207,7 @@ def pick_setups(db, cal, cands, first, a):
                         or (rel < 1 and not a.symbols)):
                     continue
                 side = 1 if c > o else -1
-                found.append(dict(sym=sym, side=side, level=h if side > 0 else l, atr=atr, rel=rel))
+                found.append(dict(sym=sym, side=side, level=h if side > 0 else l, atr=atr, rel=rel, vol=v))
             found.sort(key=lambda s: (-s["rel"], s["sym"]))
             setups[i] = found[:a.top]
         vols[i] = {s: b[4] for s, b in bars.items()}
@@ -241,7 +241,8 @@ def sim_day(picks, bars, length, equity, a, slip_bps):
     slip, trades, live, halted = slip_bps / 1e4, [], [], False
     for p in picks:
         dist = a.stop_atr * p["atr"]
-        shares = math.floor(min(equity * a.risk / dist, equity * a.leverage / a.top / p["level"]))
+        shares = math.floor(min(equity * a.risk / dist, equity * a.leverage / a.top / p["level"],
+                                p["vol"] * a.max_volume))
         if shares > 0:
             live.append(dict(p, dist=dist, shares=shares, entry=None))
 
@@ -263,12 +264,15 @@ def sim_day(picks, bars, length, equity, a, slip_bps):
                     leave(t, o, m, "daily limit")
                 continue
             if t["entry"] is None:
+                if m < 5 + a.delay:                     # still ranking and sending orders
+                    still.append(t)
+                    continue
                 level = t["level"] * t["side"]
                 if h < level:
                     still.append(t)
                     continue
                 raw = max(o, level)                     # gapped through: worse price
-                t.update(entry=raw + slip * abs(raw), entry_min=m, stop=raw - t["dist"], last=c)
+                t.update(entry=raw + slip * abs(raw), entry_min=m, stop=raw - t["dist"], last=c, last_min=m)
                 if l <= t["stop"]:
                     # Did the low come before or after the entry? Certain if we
                     # entered at the open or closed below the stop; else a guess.
@@ -280,7 +284,7 @@ def sim_day(picks, bars, length, equity, a, slip_bps):
             elif l <= t["stop"]:
                 leave(t, min(o, t["stop"]), m, "stop")
                 continue
-            t["last"] = c
+            t.update(last=c, last_min=m)
             still.append(t)
         live = still
         if not halted:
@@ -289,6 +293,7 @@ def sim_day(picks, bars, length, equity, a, slip_bps):
             halted = day_pnl <= -a.day_limit * equity
     for t in live:
         if t["entry"] is not None:
+            t["stale"] = length - 1 - t["last_min"] > 10
             leave(t, t["last"], length - 1, "close")
     return trades
 
@@ -357,6 +362,8 @@ def report(res, spy, a, out):
         print(f"  Trades where minute data can't show if the stop was hit: "
               f"{sum(t.get('unsure', False) for t in real['trades']) / n:.1%} "
               f"(counted as {'survived' if a.optimistic else 'stopped out'})")
+        print(f"  Closed at a price over 10 minutes old (halted or barely trading): "
+              f"{sum(t.get('stale', False) for t in real['trades'])}")
         value = sum(t["shares"] * abs(t["entry"]) for t in zero["trades"])
         edge = sum(t["pnl"] for t in zero["trades"]) / value * 1e4 / 2
         print(f"  Rough break-even slippage: {edge:.1f} bps per side "
@@ -401,6 +408,8 @@ def parse(argv=None):
     p.add_argument("--leverage", type=float, default=2.0, help="most the whole book can hold, times equity")
     p.add_argument("--top", type=int, default=20, help="stocks per day")
     p.add_argument("--stop-atr", type=float, default=0.10, help="stop distance as a share of 14-day ATR")
+    p.add_argument("--delay", type=int, default=1, help="minutes after 09:35 before orders are live")
+    p.add_argument("--max-volume", type=float, default=0.01, help="largest order as a share of opening-bar volume")
     p.add_argument("--realistic", type=float, default=5, help="slippage per side in bps (5 = 0.05%%)")
     p.add_argument("--harsh", type=float, default=15)
     p.add_argument("--commission", type=float, default=0.0035, help="dollars per share per side")

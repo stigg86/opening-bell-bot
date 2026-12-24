@@ -12,7 +12,7 @@
 ## What exists
 
 - `backtest.py`: the strategy backtester. It downloads prices and simulates trades. It can't place orders.
-- `test_backtest.py`: 12 offline checks, including a full run on made-up prices. No keys or internet needed.
+- `test_backtest.py`: 15 offline checks, including a full run on made-up prices. No keys or internet needed.
 - `.github/workflows/tests.yml`: runs those checks when code changes.
 - `.github/workflows/backtest.yml`: runs the real backtest using Stig's secrets.
 
@@ -24,7 +24,7 @@
 python3 test_backtest.py
 ```
 
-All 12 must pass. No keys, real or fake, are needed.
+All 15 must pass. No keys, real or fake, are needed.
 
 ### 2. Review the code
 
@@ -42,17 +42,11 @@ Tell Stig tasks 1 and 2 are done. He adds the keys to GitHub and says when they'
 
 ### 4. Short trial
 
-Start **Actions > Backtest > Run workflow** with `trial`, or run:
-
-```
-gh workflow run backtest.yml -f test=trial
-```
-
-If you don't have permission to start workflows, ask Stig to press the button. It should finish green and save a results table in `results/trial/log.txt`. This only proves the keys and download work, so ignore the profit or loss.
+Stig starts this with **Actions > Backtest > Run workflow**, choosing `trial`. When he says it's finished, check it. It should finish green and save a results table in `results/trial/log.txt`. This only proves the keys and download work, so ignore the profit or loss.
 
 ### 5. Full test
 
-The same, with `full`. It may take hours. If it hits the time limit, start `full` again and it resumes. Stop and report it if that happens three times.
+The same, with `full`. It may take hours. If it hits the time limit, ask Stig to start `full` again and it resumes. Stop and report it if that happens three times.
 
 ### 6. Gold only
 
