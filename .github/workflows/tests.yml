@@ -1,0 +1,17 @@
+name: Tests
+# Offline checks on made-up prices. Uses no keys.
+on:
+  push:
+    paths: ["**.py", ".github/workflows/tests.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 test_backtest.py

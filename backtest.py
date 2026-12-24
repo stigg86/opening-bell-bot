@@ -95,7 +95,10 @@ def chunks(seq, n):
 
 
 def progress(label, i, n):
-    print(f"\r  {label}: {i}/{n}", end="" if i < n else "\n", flush=True)
+    if sys.stdout.isatty():
+        print(f"\r  {label}: {i}/{n}", end="" if i < n else "\n", flush=True)
+    elif i == n or i % max(1, n // 20) == 0:        # keep log files short
+        print(f"  {label}: {i}/{n}", flush=True)
 
 
 def at(day, minutes):

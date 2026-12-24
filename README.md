@@ -2,22 +2,28 @@
 
 Tests an opening-range breakout strategy on US stocks and gold (GLD). Standalone: it shares nothing with any other bot. Downloads market data from Alpaca, simulates the strategy on your machine and prints a verdict. It cannot place orders.
 
-## Run it
+## Run it on GitHub
 
-1. Create a free Alpaca account and generate **paper** API keys.
-2. You need Python 3.9 or newer. There is nothing to install.
-3. From this folder:
+The normal way. Your Alpaca **paper** keys stay in GitHub's encrypted secrets, so no person or AI has to handle them.
+
+One-off setup, in a browser, by the repo owner only:
+
+1. Go to **Settings > Secrets and variables > Actions > New repository secret**.
+2. Add `APCA_API_KEY_ID` with the paper key ID.
+3. Add `APCA_API_SECRET_KEY` with the paper secret.
+
+Then go to **Actions > Backtest > Run workflow** and pick `trial`, `full` or `gold`. Results are saved in `results/`. If a run hits the time limit, start the same one again: it resumes from the saved download.
+
+## Run it on your own computer
+
+Python 3.9 or newer, nothing to install.
 
 ```
 python3 test_backtest.py                      # offline check, no keys needed
-python3 backtest.py --start 2026-10-01        # short trial
-python3 backtest.py                           # full test from January 2024
-python3 backtest.py --symbols GLD --out gold  # gold only
+python3 backtest.py --start 2026-10-01        # asks for your paper keys, hides the secret
 ```
 
-It asks for your keys and hides the secret as you type. Keys are never saved. Downloads are cached in `market_data.sqlite`, so you can stop and resume.
-
-Claude writes the code, Muse runs it, Stig approves changes. Muse's jobs are in `TASKS.md`.
+Claude writes the code, Muse checks it and runs the tests, Stig holds the keys. Muse's jobs are in `TASKS.md`.
 
 ## Rules
 
