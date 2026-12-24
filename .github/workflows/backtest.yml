@@ -1,0 +1,73 @@
+name: Backtest
+# Started by hand only. Reads market data; the code cannot place orders.
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Which test to run
+        type: choice
+        options: [trial, full, gold]
+        default: trial
+permissions:
+  contents: write            # to save results/
+concurrency:
+  group: backtest            # one at a time: Alpaca limits requests per minute
+  cancel-in-progress: false
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      TEST: ${{ inputs.test }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Offline checks
+        run: python3 test_backtest.py
+
+      - name: Restore earlier downloads
+        uses: actions/cache/restore@v5
+        with:
+          path: market_data.sqlite*
+          key: market-data-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: market-data-
+
+      - name: Run the backtest
+        timeout-minutes: 320
+        shell: bash
+        env:
+          APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+          APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+        run: |
+          if [ -z "$APCA_API_KEY_ID" ] || [ -z "$APCA_API_SECRET_KEY" ]; then
+            echo "::error::Add APCA_API_KEY_ID and APCA_API_SECRET_KEY under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          # The end date is fixed so that resumed runs test the same period.
+          args=(--end 2026-12-17 --out "results/$TEST")
+          case "$TEST" in
+            trial) args+=(--start 2026-10-01) ;;
+            gold)  args+=(--symbols GLD) ;;
+          esac
+          mkdir -p "results/$TEST"
+          python3 -u backtest.py "${args[@]}" 2>&1 | tee "results/$TEST/log.txt"
+
+      - name: Keep downloads for next time
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: market_data.sqlite*
+          key: market-data-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save results to the repo
+        if: always()
+        shell: bash
+        run: |
+          [ -d "results/$TEST" ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "results/$TEST"
+          git diff --cached --quiet && exit 0
+          git commit -m "Results: $TEST"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
